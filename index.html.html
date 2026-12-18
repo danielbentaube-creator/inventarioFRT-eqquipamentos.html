@@ -1,0 +1,1015 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Organizador de equipamentos</title>
+<meta name="claude:search" content="Inventário de monitores, gabinetes e impressoras de cada setor, com número de patrimônio, marca, número do computador e itens sem etiqueta. Dá para buscar, filtrar por setor e tipo, achar patrimônios duplicados, editar o inventário e exportar em CSV. Painel claro e escuro de controle de patrimônio de TI.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style id="app-css">
+/* Layout: cabeçalho, resumo por setor (tabela clicável), filtros e uma lista única em linhas que vira cartões no celular. */
+:root {
+  --bg: #F2F5F8;
+  --surface: #FFFFFF;
+  --surface-2: #E9EFF4;
+  --fg: #13202B;
+  --muted: #586979;
+  --line: #D6DEE6;
+  --accent: #0A6C8C;
+  --accent-fg: #FFFFFF;
+  --accent-soft: #DDF0F7;
+  --ok: #17724A;
+  --ok-bg: #DFF2E8;
+  --warn: #9A5200;
+  --warn-bg: #FCEBD0;
+  --danger: #B3261E;
+  --danger-bg: #FBE3E1;
+  --font-ui: 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E151B;
+    --surface: #161F27;
+    --surface-2: #1F2B35;
+    --fg: #E5ECF2;
+    --muted: #90A1B0;
+    --line: #2B3A47;
+    --accent: #5DBFDD;
+    --accent-fg: #06222C;
+    --accent-soft: #16323D;
+    --ok: #62CF9A;
+    --ok-bg: #163626;
+    --warn: #F2B35E;
+    --warn-bg: #3B2A10;
+    --danger: #F28B82;
+    --danger-bg: #3E1B19;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E151B;
+  --surface: #161F27;
+  --surface-2: #1F2B35;
+  --fg: #E5ECF2;
+  --muted: #90A1B0;
+  --line: #2B3A47;
+  --accent: #5DBFDD;
+  --accent-fg: #06222C;
+  --accent-soft: #16323D;
+  --ok: #62CF9A;
+  --ok-bg: #163626;
+  --warn: #F2B35E;
+  --warn-bg: #3B2A10;
+  --danger: #F28B82;
+  --danger-bg: #3E1B19;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.45;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+body.has-bar main { padding-bottom: 84px; }
+main { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+header h1 {
+  margin: 0;
+  font-size: clamp(1.7rem, 4vw, 2.3rem);
+  line-height: 1.1;
+  font-weight: 700;
+  font-stretch: 112%;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+header p { margin: 6px 0 0; color: var(--muted); max-width: 62ch; }
+header .upd { font-size: 0.85rem; }
+
+/* Resumo */
+.resumo { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 16px 18px; }
+.stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stat + .stat { border-left: 1px solid var(--line); padding-left: 14px; }
+.stat b { font-size: 1.9rem; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.stat.warn b { color: var(--warn); }
+.tabela-wrap { overflow-x: auto; border-top: 1px solid var(--line); }
+table.ov { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.ov th, .ov td { padding: 9px 14px; text-align: right; border-top: 1px solid var(--line); white-space: nowrap; }
+.ov th:first-child, .ov td:first-child { text-align: left; }
+.ov thead th { background: var(--surface-2); color: var(--muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; border-top: 0; }
+.ov tbody tr.sel td { background: var(--accent-soft); }
+.ov .setor-btn { background: none; border: 0; padding: 4px 0; font-weight: 600; cursor: pointer; text-align: left; min-height: 32px; }
+.ov .setor-btn:hover { color: var(--accent); text-decoration: underline; }
+.ov td.zero { color: var(--muted); }
+.ov td.warn { color: var(--warn); font-weight: 600; }
+.ov tfoot td { font-weight: 700; background: var(--surface-2); }
+
+/* Barra de ferramentas */
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.field-search { flex: 1 1 240px; min-width: 0; }
+input[type="text"], input[type="search"], input[type="number"], select {
+  width: 100%;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 9px 11px;
+  min-height: 40px;
+}
+input::placeholder { color: var(--muted); }
+input:disabled { opacity: 0.55; }
+select { width: auto; min-width: 150px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 7px 13px;
+  min-height: 36px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  display: inline-flex;
+  gap: 7px;
+  align-items: baseline;
+}
+.chip em { font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.82rem; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.chip[aria-pressed="true"] em { color: inherit; opacity: 0.85; }
+.spacer { flex: 1 1 0; }
+.btn {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 6px;
+  padding: 8px 14px;
+  min-height: 40px;
+  cursor: pointer;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.btn:hover { background: var(--surface-2); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
+.btn-primary:hover { background: var(--accent); filter: brightness(1.08); }
+.btn[disabled] { opacity: 0.55; cursor: not-allowed; }
+.btn-sm { min-height: 34px; padding: 5px 10px; font-size: 0.86rem; }
+.btn-danger { color: var(--danger); }
+.btn-danger-solid { background: var(--danger); border-color: var(--danger); color: var(--surface); }
+.btn-danger-solid:hover { background: var(--danger); filter: brightness(1.1); }
+
+/* Formulário */
+.painel { background: var(--surface); border: 1px solid var(--accent); border-radius: 8px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.painel h2 { margin: 0; font-size: 1.1rem; font-weight: 650; }
+.grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 14px; }
+.grid-form label { display: flex; flex-direction: column; gap: 5px; font-size: 0.84rem; color: var(--muted); font-weight: 500; min-width: 0; }
+.grid-form label.wide { grid-column: 1 / -1; }
+.grid-form small { color: var(--muted); font-weight: 400; }
+.form-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+.erro { color: var(--danger); font-size: 0.88rem; margin: 10px 0 0; }
+
+.aviso { margin: 0; padding: 9px 12px; border-radius: 6px; background: var(--warn-bg); color: var(--warn); font-size: 0.9rem; }
+
+/* Lista */
+.lista { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.cols, .row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 0.8fr) minmax(0, 1.5fr);
+  gap: 8px 16px;
+  align-items: center;
+  padding: 11px 16px;
+}
+.lista.edit-on .cols, .lista.edit-on .row {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 0.8fr) minmax(0, 1.4fr) auto;
+}
+.cols { background: var(--surface-2); color: var(--muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; padding-block: 9px; }
+.row + .row, .cols + #linhas > .row:first-child { border-top: 1px solid var(--line); }
+#linhas > .row + .row { border-top: 1px solid var(--line); }
+.cell { min-width: 0; overflow-wrap: anywhere; }
+.c-setor { font-weight: 600; }
+.c-marca { color: var(--fg); }
+.tag {
+  display: inline-flex;
+  align-items: stretch;
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--surface);
+  max-width: 100%;
+}
+.tag b { background: var(--surface-2); color: var(--muted); padding: 2px 6px; font-weight: 500; border-right: 1px solid var(--line); letter-spacing: 0.05em; }
+.tag span { padding: 2px 8px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px 2px 8px; font-size: 0.8rem; font-weight: 600; margin-left: 6px; }
+.pill:first-child { margin-left: 0; }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pill.warn { background: var(--warn-bg); color: var(--warn); }
+.qtd { font-family: var(--font-mono); font-size: 0.86rem; margin-left: 6px; font-variant-numeric: tabular-nums; }
+.dup-info { display: block; color: var(--warn); font-size: 0.84rem; margin-top: 2px; }
+.muted { color: var(--muted); }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.vazio { padding: 36px 20px; text-align: center; color: var(--muted); display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.vazio strong { color: var(--fg); font-weight: 600; font-size: 1.02rem; }
+.rodape { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--surface-2); color: var(--muted); font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+.rodape:empty { display: none; }
+
+/* Barra de alterações */
+.savebar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 15;
+  background: var(--surface);
+  border-top: 2px solid var(--accent);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+  padding-top: 12px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.savebar p { margin: 0; flex: 1 1 260px; min-width: 0; font-size: 0.92rem; }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  background: var(--fg);
+  color: var(--bg);
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 0.92rem;
+  max-width: calc(100vw - 32px);
+  z-index: 20;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+}
+body.has-bar .toast { bottom: calc(90px + env(safe-area-inset-bottom, 0px)); }
+.toast.err { background: var(--danger); color: var(--surface); }
+
+@media (max-width: 860px) {
+  .cols { display: none; }
+  .row, .lista.edit-on .row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 14px 16px; }
+  .row .c-pat, .row .c-obs, .row .acts { grid-column: 1 / -1; }
+  .row .cell[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 400;
+    margin-bottom: 3px;
+  }
+  .acts { justify-content: flex-start; }
+  input[type="text"], input[type="search"], input[type="number"], select { font-size: 16px; }
+  .toolbar select { flex: 1 1 140px; }
+  .spacer { display: none; }
+  .ov th, .ov td { padding: 9px 10px; }
+}
+@media (max-width: 520px) {
+  .stat b { font-size: 1.5rem; }
+  .stat + .stat { padding-left: 10px; }
+}
+</style>
+<main id="app"></main>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<div class="savebar" id="savebar" hidden></div>
+<script type="application/json" id="app-data">{"v":1,"atualizado":"2026-12-14T17:30:00-03:00","itens":[{"id":"i001","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000026","qtd":1,"posto":1,"obs":""},{"id":"i002","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000025","qtd":1,"posto":1,"obs":""},{"id":"i003","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000017","qtd":1,"posto":2,"obs":""},{"id":"i004","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000018","qtd":1,"posto":2,"obs":""},{"id":"i005","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000012","qtd":1,"posto":3,"obs":""},{"id":"i006","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000013","qtd":1,"posto":3,"obs":""},{"id":"i007","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000011","qtd":1,"posto":4,"obs":""},{"id":"i008","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000010","qtd":1,"posto":4,"obs":""},{"id":"i009","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000015","qtd":1,"posto":5,"obs":""},{"id":"i010","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000016","qtd":1,"posto":5,"obs":""},{"id":"i011","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000029","qtd":1,"posto":6,"obs":""},{"id":"i012","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000028","qtd":1,"posto":6,"obs":""},{"id":"i013","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000031","qtd":1,"posto":7,"obs":""},{"id":"i014","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000030","qtd":1,"posto":7,"obs":""},{"id":"i015","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000019","qtd":1,"posto":8,"obs":""},{"id":"i016","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000020","qtd":1,"posto":8,"obs":""},{"id":"i017","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000021","qtd":1,"posto":9,"obs":""},{"id":"i018","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000022","qtd":1,"posto":9,"obs":""},{"id":"i019","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000024","qtd":1,"posto":10,"obs":""},{"id":"i020","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000023","qtd":1,"posto":10,"obs":""},{"id":"i021","setor":"Financeiro","tipo":"Monitor","marca":"Samsung","pat":"000077","qtd":1,"posto":11,"obs":""},{"id":"i022","setor":"Financeiro","tipo":"Monitor","marca":"Samsung","pat":"001940","qtd":1,"posto":11,"obs":""},{"id":"i023","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"001719","qtd":1,"posto":12,"obs":""},{"id":"i024","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000078","qtd":1,"posto":12,"obs":""},{"id":"i025","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000040","qtd":1,"posto":13,"obs":""},{"id":"i026","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000039","qtd":1,"posto":13,"obs":""},{"id":"i027","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000042","qtd":1,"posto":14,"obs":""},{"id":"i028","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000041","qtd":1,"posto":14,"obs":""},{"id":"i029","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000044","qtd":1,"posto":15,"obs":""},{"id":"i030","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000043","qtd":1,"posto":15,"obs":""},{"id":"i031","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000033","qtd":1,"posto":16,"obs":""},{"id":"i032","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000034","qtd":1,"posto":16,"obs":""},{"id":"i033","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000035","qtd":1,"posto":17,"obs":""},{"id":"i034","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000037","qtd":1,"posto":17,"obs":""},{"id":"i035","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000038","qtd":1,"posto":18,"obs":""},{"id":"i036","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000054","qtd":1,"posto":18,"obs":""},{"id":"i037","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000053","qtd":1,"posto":19,"obs":""},{"id":"i038","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000051","qtd":1,"posto":19,"obs":""},{"id":"i039","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000052","qtd":1,"posto":20,"obs":""},{"id":"i040","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000048","qtd":1,"posto":20,"obs":""},{"id":"i041","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000047","qtd":1,"posto":21,"obs":""},{"id":"i042","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000045","qtd":1,"posto":21,"obs":""},{"id":"i043","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000046","qtd":1,"posto":22,"obs":""},{"id":"i044","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000049","qtd":1,"posto":22,"obs":""},{"id":"i045","setor":"Financeiro","tipo":"Monitor","marca":"LG","pat":"000050","qtd":1,"posto":23,"obs":""},{"id":"i046","setor":"Financeiro","tipo":"Gabinete","marca":"General","pat":"000079","qtd":1,"posto":null,"obs":""},{"id":"i047","setor":"Financeiro","tipo":"Gabinete","marca":"General","pat":"000056","qtd":1,"posto":null,"obs":""},{"id":"i048","setor":"Financeiro","tipo":"Gabinete","marca":"General","pat":"000058","qtd":1,"posto":null,"obs":""},{"id":"i049","setor":"Financeiro","tipo":"Gabinete","marca":"General","pat":"000059","qtd":1,"posto":null,"obs":""},{"id":"i050","setor":"Financeiro","tipo":"Gabinete","marca":"General","pat":"000057","qtd":1,"posto":null,"obs":""},{"id":"i051","setor":"Financeiro","tipo":"Gabinete","marca":"General","pat":"000060","qtd":1,"posto":null,"obs":""},{"id":"i052","setor":"Financeiro","tipo":"Gabinete","marca":"General","pat":"000062","qtd":1,"posto":null,"obs":""},{"id":"i053","setor":"Financeiro","tipo":"Gabinete","marca":"General","pat":"001828","qtd":1,"posto":null,"obs":""},{"id":"i054","setor":"Financeiro","tipo":"Gabinete","marca":"General","pat":"000069","qtd":1,"posto":null,"obs":""},{"id":"i055","setor":"Financeiro","tipo":"Gabinete","marca":"General","pat":"000067","qtd":1,"posto":null,"obs":""},{"id":"i056","setor":"Financeiro","tipo":"Gabinete","marca":"General","pat":"000071","qtd":1,"posto":null,"obs":""},{"id":"i057","setor":"Financeiro","tipo":"Gabinete","marca":"General","pat":"000073","qtd":1,"posto":null,"obs":""},{"id":"i058","setor":"Financeiro","tipo":"Gabinete","marca":"General","pat":"000068","qtd":1,"posto":null,"obs":""},{"id":"i059","setor":"Financeiro","tipo":"Gabinete","marca":"General","pat":"000197","qtd":1,"posto":null,"obs":""},{"id":"i060","setor":"Financeiro","tipo":"Gabinete","marca":"General","pat":"000171","qtd":1,"posto":null,"obs":""},{"id":"i061","setor":"Financeiro","tipo":"Gabinete","marca":"General","pat":"000074","qtd":1,"posto":null,"obs":""},{"id":"i062","setor":"Financeiro","tipo":"Gabinete","marca":"General","pat":"000198","qtd":1,"posto":null,"obs":""},{"id":"i063","setor":"Financeiro","tipo":"Gabinete","marca":"General","pat":"000063","qtd":1,"posto":null,"obs":""},{"id":"i064","setor":"Financeiro","tipo":"Gabinete","marca":"General","pat":"000167","qtd":1,"posto":null,"obs":""},{"id":"i065","setor":"Financeiro","tipo":"Gabinete","marca":"General","pat":"000064","qtd":1,"posto":null,"obs":""},{"id":"i066","setor":"Financeiro","tipo":"Impressora","marca":"Brother - F","pat":"004366","qtd":1,"posto":null,"obs":""},{"id":"i067","setor":"Financeiro","tipo":"Impressora","marca":"Brother - F","pat":"3787 - HL1212W","qtd":1,"posto":null,"obs":""},{"id":"i068","setor":"Financeiro","tipo":"Impressora","marca":"Brother - F","pat":"005945","qtd":1,"posto":null,"obs":""},{"id":"i069","setor":"Financeiro","tipo":"Impressora","marca":"Brother - FP","pat":"Brother L5652 F.P.","qtd":1,"posto":null,"obs":""},{"id":"i070","setor":"Financeiro","tipo":"Computador","marca":"","pat":"","qtd":2,"posto":null,"obs":""},{"id":"i071","setor":"Financeiro","tipo":"Gabinete","marca":"","pat":"","qtd":3,"posto":null,"obs":""},{"id":"i072","setor":"RH","tipo":"Monitor","marca":"General","pat":"000193","qtd":1,"posto":1,"obs":""},{"id":"i073","setor":"RH","tipo":"Monitor","marca":"General","pat":"000183","qtd":1,"posto":1,"obs":""},{"id":"i074","setor":"RH","tipo":"Monitor","marca":"General","pat":"000028","qtd":1,"posto":2,"obs":""},{"id":"i075","setor":"RH","tipo":"Monitor","marca":"General","pat":"000192","qtd":1,"posto":2,"obs":""},{"id":"i076","setor":"RH","tipo":"Monitor","marca":"General","pat":"000383","qtd":1,"posto":3,"obs":""},{"id":"i077","setor":"RH","tipo":"Monitor","marca":"General","pat":"000191","qtd":1,"posto":3,"obs":""},{"id":"i078","setor":"RH","tipo":"Monitor","marca":"General","pat":"000169","qtd":1,"posto":4,"obs":""},{"id":"i079","setor":"RH","tipo":"Monitor","marca":"General","pat":"001836","qtd":1,"posto":4,"obs":""},{"id":"i080","setor":"RH","tipo":"Monitor","marca":"General","pat":"000168","qtd":1,"posto":5,"obs":""},{"id":"i081","setor":"RH","tipo":"Impressora","marca":"Epson","pat":"004138","qtd":1,"posto":null,"obs":""},{"id":"i082","setor":"RH","tipo":"Impressora","marca":"","pat":"","qtd":1,"posto":null,"obs":""},{"id":"i083","setor":"RH","tipo":"Monitor","marca":"","pat":"","qtd":1,"posto":null,"obs":""},{"id":"i084","setor":"Bloqueio","tipo":"Monitor","marca":"LG","pat":"000516","qtd":1,"posto":1,"obs":""},{"id":"i085","setor":"Bloqueio","tipo":"Monitor","marca":"LG","pat":"000411","qtd":1,"posto":1,"obs":""},{"id":"i086","setor":"Bloqueio","tipo":"Monitor","marca":"LG","pat":"001767","qtd":1,"posto":2,"obs":""},{"id":"i087","setor":"Bloqueio","tipo":"Monitor","marca":"LG","pat":"001834","qtd":1,"posto":2,"obs":""},{"id":"i088","setor":"Bloqueio","tipo":"Monitor","marca":"LG","pat":"000469","qtd":1,"posto":3,"obs":""},{"id":"i089","setor":"Bloqueio","tipo":"Monitor","marca":"LG","pat":"000393","qtd":1,"posto":3,"obs":""},{"id":"i090","setor":"Bloqueio","tipo":"Monitor","marca":"LG","pat":"000496","qtd":1,"posto":4,"obs":""},{"id":"i091","setor":"Bloqueio","tipo":"Monitor","marca":"LG","pat":"000414","qtd":1,"posto":4,"obs":""},{"id":"i092","setor":"Bloqueio","tipo":"Monitor","marca":"LG","pat":"000401","qtd":1,"posto":5,"obs":""},{"id":"i093","setor":"Bloqueio","tipo":"Monitor","marca":"LG","pat":"000402","qtd":1,"posto":5,"obs":""},{"id":"i094","setor":"Bloqueio","tipo":"Monitor","marca":"LG","pat":"000397","qtd":1,"posto":6,"obs":""},{"id":"i095","setor":"Bloqueio","tipo":"Monitor","marca":"LG","pat":"000403","qtd":1,"posto":6,"obs":""},{"id":"i096","setor":"Bloqueio","tipo":"Monitor","marca":"LG","pat":"000404","qtd":1,"posto":7,"obs":""},{"id":"i097","setor":"Bloqueio","tipo":"Monitor","marca":"LG","pat":"000184","qtd":1,"posto":7,"obs":""},{"id":"i098","setor":"Bloqueio","tipo":"Gabinete","marca":"General","pat":"000407","qtd":1,"posto":null,"obs":"Marcado com “obs” na planilha original"},{"id":"i099","setor":"Bloqueio","tipo":"Gabinete","marca":"General","pat":"000399","qtd":1,"posto":null,"obs":""},{"id":"i100","setor":"Bloqueio","tipo":"Gabinete","marca":"","pat":"","qtd":3,"posto":null,"obs":""},{"id":"i101","setor":"Produtos","tipo":"Monitor","marca":"Samsung","pat":"000182","qtd":1,"posto":1,"obs":""},{"id":"i102","setor":"Produtos","tipo":"Monitor","marca":"HP","pat":"000361","qtd":1,"posto":1,"obs":""},{"id":"i103","setor":"Produtos","tipo":"Monitor","marca":"HP","pat":"001833","qtd":1,"posto":2,"obs":""},{"id":"i104","setor":"Produtos","tipo":"Monitor","marca":"Vaio","pat":"000373","qtd":1,"posto":2,"obs":""},{"id":"i105","setor":"Produtos","tipo":"Monitor","marca":"AOC","pat":"000376","qtd":1,"posto":3,"obs":""},{"id":"i106","setor":"Produtos","tipo":"Monitor","marca":"Acer","pat":"000375","qtd":1,"posto":3,"obs":""},{"id":"i107","setor":"Produtos","tipo":"Monitor","marca":"Acer","pat":"001768","qtd":1,"posto":4,"obs":""},{"id":"i108","setor":"Produtos","tipo":"Monitor","marca":"AOC","pat":"000140","qtd":1,"posto":4,"obs":""},{"id":"i109","setor":"Produtos","tipo":"Monitor","marca":"AOC","pat":"000388","qtd":1,"posto":5,"obs":""},{"id":"i110","setor":"Produtos","tipo":"Monitor","marca":"AOC","pat":"000389","qtd":1,"posto":5,"obs":""},{"id":"i111","setor":"Produtos","tipo":"Monitor","marca":"Samsung","pat":"000240","qtd":1,"posto":6,"obs":""},{"id":"i112","setor":"Produtos","tipo":"Monitor","marca":"AOC","pat":"000391","qtd":1,"posto":6,"obs":""},{"id":"i113","setor":"Produtos","tipo":"Monitor","marca":"Dell","pat":"000360","qtd":1,"posto":7,"obs":""},{"id":"i114","setor":"Produtos","tipo":"Monitor","marca":"LG","pat":"000317","qtd":1,"posto":7,"obs":""},{"id":"i115","setor":"Produtos","tipo":"Monitor","marca":"Lenovo","pat":"000395","qtd":1,"posto":8,"obs":""},{"id":"i116","setor":"Produtos","tipo":"Monitor","marca":"LG","pat":"000396","qtd":1,"posto":8,"obs":""},{"id":"i117","setor":"Produtos","tipo":"Monitor","marca":"General","pat":"000378","qtd":1,"posto":9,"obs":""},{"id":"i118","setor":"Produtos","tipo":"Monitor","marca":"AOC","pat":"000379","qtd":1,"posto":9,"obs":""},{"id":"i119","setor":"Produtos","tipo":"Monitor","marca":"AOC","pat":"000380","qtd":1,"posto":10,"obs":""},{"id":"i120","setor":"Produtos","tipo":"Monitor","marca":"Acer","pat":"000485","qtd":1,"posto":10,"obs":""},{"id":"i121","setor":"Produtos","tipo":"Monitor","marca":"AOC","pat":"000339","qtd":1,"posto":11,"obs":""},{"id":"i122","setor":"Produtos","tipo":"Gabinete","marca":"General","pat":"000381","qtd":1,"posto":null,"obs":""},{"id":"i123","setor":"Produtos","tipo":"Gabinete","marca":"Sate","pat":"000387","qtd":1,"posto":null,"obs":""},{"id":"i124","setor":"Suporte","tipo":"Monitor","marca":"LG","pat":"000443","qtd":1,"posto":null,"obs":""},{"id":"i125","setor":"Suporte","tipo":"Monitor","marca":"Acer","pat":"001799","qtd":1,"posto":null,"obs":""},{"id":"i126","setor":"Suporte","tipo":"Monitor","marca":"AOC","pat":"000445","qtd":1,"posto":null,"obs":""},{"id":"i127","setor":"Suporte","tipo":"Monitor","marca":"Acer","pat":"000498","qtd":1,"posto":null,"obs":""},{"id":"i128","setor":"Suporte","tipo":"Monitor","marca":"HP","pat":"000139","qtd":1,"posto":null,"obs":""},{"id":"i129","setor":"Suporte","tipo":"Monitor","marca":"HQ","pat":"001798","qtd":1,"posto":null,"obs":""},{"id":"i130","setor":"Suporte","tipo":"Monitor","marca":"HQ","pat":"001776","qtd":1,"posto":null,"obs":""},{"id":"i131","setor":"Suporte","tipo":"Monitor","marca":"AOC","pat":"001808","qtd":1,"posto":null,"obs":""},{"id":"i132","setor":"Suporte","tipo":"Monitor","marca":"AOC","pat":"001795","qtd":1,"posto":null,"obs":""},{"id":"i133","setor":"Suporte","tipo":"Monitor","marca":"LG","pat":"000491","qtd":1,"posto":null,"obs":""},{"id":"i134","setor":"Suporte","tipo":"Monitor","marca":"HP","pat":"000607","qtd":1,"posto":null,"obs":""},{"id":"i135","setor":"Suporte","tipo":"Monitor","marca":"Acer","pat":"000175","qtd":1,"posto":null,"obs":""},{"id":"i136","setor":"Suporte","tipo":"Monitor","marca":"AOC","pat":"000449","qtd":1,"posto":null,"obs":""},{"id":"i137","setor":"Suporte","tipo":"Monitor","marca":"AOC","pat":"000448","qtd":1,"posto":null,"obs":""},{"id":"i138","setor":"Suporte","tipo":"Monitor","marca":"AOC","pat":"000382","qtd":1,"posto":null,"obs":""},{"id":"i139","setor":"Suporte","tipo":"Monitor","marca":"AOC","pat":"000494","qtd":1,"posto":null,"obs":""},{"id":"i140","setor":"Suporte","tipo":"Monitor","marca":"AOC","pat":"001766","qtd":1,"posto":null,"obs":""},{"id":"i141","setor":"Suporte","tipo":"Monitor","marca":"HP","pat":"000505","qtd":1,"posto":null,"obs":""},{"id":"i142","setor":"Suporte","tipo":"Monitor","marca":"Acer","pat":"001752","qtd":1,"posto":null,"obs":""},{"id":"i143","setor":"Suporte","tipo":"Monitor","marca":"AOC","pat":"001794","qtd":1,"posto":null,"obs":""},{"id":"i144","setor":"Suporte","tipo":"Monitor","marca":"LG","pat":"000488","qtd":1,"posto":null,"obs":""},{"id":"i145","setor":"Suporte","tipo":"Monitor","marca":"AOC","pat":"000495","qtd":1,"posto":null,"obs":""},{"id":"i146","setor":"Suporte","tipo":"Monitor","marca":"AOC","pat":"001765","qtd":1,"posto":null,"obs":""},{"id":"i147","setor":"Suporte","tipo":"Monitor","marca":"AOC","pat":"001751","qtd":1,"posto":null,"obs":""},{"id":"i148","setor":"Suporte","tipo":"Monitor","marca":"LG","pat":"000408","qtd":1,"posto":null,"obs":""},{"id":"i149","setor":"Suporte","tipo":"Monitor","marca":"AOC","pat":"001764","qtd":1,"posto":null,"obs":""},{"id":"i150","setor":"Suporte","tipo":"Monitor","marca":"LG","pat":"001779","qtd":1,"posto":null,"obs":""},{"id":"i151","setor":"Suporte","tipo":"Gabinete","marca":"General","pat":"000310","qtd":1,"posto":null,"obs":""},{"id":"i152","setor":"Suporte","tipo":"Impressora","marca":"Epson","pat":"001801","qtd":1,"posto":null,"obs":""},{"id":"i153","setor":"Suporte","tipo":"Monitor","marca":"LG","pat":"","qtd":7,"posto":null,"obs":""},{"id":"i154","setor":"Suporte","tipo":"Gabinete","marca":"","pat":"","qtd":2,"posto":null,"obs":""},{"id":"i155","setor":"Consolidadora","tipo":"Monitor","marca":"Acer Nitro 16","pat":"000091","qtd":1,"posto":null,"obs":""},{"id":"i156","setor":"Consolidadora","tipo":"Monitor","marca":"LG","pat":"001820","qtd":1,"posto":null,"obs":""},{"id":"i157","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000441","qtd":1,"posto":null,"obs":""},{"id":"i158","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000372","qtd":1,"posto":null,"obs":""},{"id":"i159","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000438","qtd":1,"posto":null,"obs":""},{"id":"i160","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000411","qtd":1,"posto":null,"obs":""},{"id":"i161","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"001924","qtd":1,"posto":null,"obs":""},{"id":"i162","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000428","qtd":1,"posto":null,"obs":""},{"id":"i163","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"001920","qtd":1,"posto":null,"obs":""},{"id":"i164","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000110","qtd":1,"posto":null,"obs":""},{"id":"i165","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000406","qtd":1,"posto":null,"obs":""},{"id":"i166","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000444","qtd":1,"posto":null,"obs":""},{"id":"i167","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000412","qtd":1,"posto":null,"obs":""},{"id":"i168","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000425","qtd":1,"posto":null,"obs":""},{"id":"i169","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000423","qtd":1,"posto":null,"obs":""},{"id":"i170","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000408","qtd":1,"posto":null,"obs":""},{"id":"i171","setor":"Consolidadora","tipo":"Monitor","marca":"Lenovo","pat":"000016","qtd":1,"posto":null,"obs":""},{"id":"i172","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"001981","qtd":1,"posto":null,"obs":""},{"id":"i173","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000418","qtd":1,"posto":null,"obs":""},{"id":"i174","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000426","qtd":1,"posto":null,"obs":""},{"id":"i175","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000421","qtd":1,"posto":null,"obs":""},{"id":"i176","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000035","qtd":1,"posto":null,"obs":""},{"id":"i177","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000112","qtd":1,"posto":null,"obs":""},{"id":"i178","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000416","qtd":1,"posto":null,"obs":""},{"id":"i179","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000401","qtd":1,"posto":null,"obs":""},{"id":"i180","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000429","qtd":1,"posto":null,"obs":""},{"id":"i181","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"001927","qtd":1,"posto":null,"obs":""},{"id":"i182","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"001931","qtd":1,"posto":null,"obs":""},{"id":"i183","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000113","qtd":1,"posto":null,"obs":""},{"id":"i184","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000441","qtd":1,"posto":null,"obs":""},{"id":"i185","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000147","qtd":1,"posto":null,"obs":""},{"id":"i186","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000034","qtd":1,"posto":null,"obs":""},{"id":"i187","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000111","qtd":1,"posto":null,"obs":""},{"id":"i188","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"000117","qtd":1,"posto":null,"obs":""},{"id":"i189","setor":"Consolidadora","tipo":"Impressora","marca":"Brother","pat":"","qtd":1,"posto":null,"obs":""},{"id":"i190","setor":"Consolidadora","tipo":"Monitor","marca":"LG","pat":"","qtd":1,"posto":null,"obs":""},{"id":"i191","setor":"Consolidadora","tipo":"Monitor","marca":"Acer","pat":"","qtd":1,"posto":null,"obs":""},{"id":"i192","setor":"Consolidadora","tipo":"Monitor","marca":"Samsung","pat":"","qtd":3,"posto":null,"obs":""},{"id":"i193","setor":"Vendas","tipo":"Monitor","marca":"AOC","pat":"001773","qtd":1,"posto":null,"obs":""},{"id":"i194","setor":"Vendas","tipo":"Monitor","marca":"AOC","pat":"000307","qtd":1,"posto":null,"obs":""},{"id":"i195","setor":"Vendas","tipo":"Monitor","marca":"AOC","pat":"000308","qtd":1,"posto":null,"obs":""},{"id":"i196","setor":"Vendas","tipo":"Monitor","marca":"LG","pat":"000316","qtd":1,"posto":null,"obs":""},{"id":"i197","setor":"Vendas","tipo":"Monitor","marca":"Samsung","pat":"000305","qtd":1,"posto":null,"obs":""},{"id":"i198","setor":"Vendas","tipo":"Monitor","marca":"AOC","pat":"000306","qtd":1,"posto":null,"obs":""},{"id":"i199","setor":"Vendas","tipo":"Monitor","marca":"Samsung","pat":"000314","qtd":1,"posto":null,"obs":""},{"id":"i200","setor":"Vendas","tipo":"Monitor","marca":"AOC","pat":"000322","qtd":1,"posto":null,"obs":""},{"id":"i201","setor":"Vendas","tipo":"Monitor","marca":"Samsung","pat":"000369","qtd":1,"posto":null,"obs":""},{"id":"i202","setor":"Vendas","tipo":"Monitor","marca":"LG","pat":"000321","qtd":1,"posto":null,"obs":""},{"id":"i203","setor":"Vendas","tipo":"Monitor","marca":"AOC","pat":"000319","qtd":1,"posto":null,"obs":""},{"id":"i204","setor":"Vendas","tipo":"Monitor","marca":"Lenovo","pat":"000318","qtd":1,"posto":null,"obs":""},{"id":"i205","setor":"Vendas","tipo":"Monitor","marca":"LG","pat":"000327","qtd":1,"posto":null,"obs":""},{"id":"i206","setor":"Vendas","tipo":"Monitor","marca":"Samsung","pat":"000386","qtd":1,"posto":null,"obs":""},{"id":"i207","setor":"Vendas","tipo":"Monitor","marca":"LG","pat":"000324","qtd":1,"posto":null,"obs":""},{"id":"i208","setor":"Vendas","tipo":"Monitor","marca":"Samsung","pat":"001341","qtd":1,"posto":null,"obs":""},{"id":"i209","setor":"Vendas","tipo":"Monitor","marca":"LG","pat":"000328","qtd":1,"posto":null,"obs":""},{"id":"i210","setor":"Vendas","tipo":"Monitor","marca":"Samsung","pat":"000384","qtd":1,"posto":null,"obs":""},{"id":"i211","setor":"Vendas","tipo":"Monitor","marca":"AOC","pat":"000330","qtd":1,"posto":null,"obs":""},{"id":"i212","setor":"Vendas","tipo":"Monitor","marca":"LG","pat":"000347","qtd":1,"posto":null,"obs":""},{"id":"i213","setor":"Vendas","tipo":"Monitor","marca":"Samsung","pat":"000357","qtd":1,"posto":null,"obs":""},{"id":"i214","setor":"Vendas","tipo":"Monitor","marca":"AOC","pat":"000345","qtd":1,"posto":null,"obs":""},{"id":"i215","setor":"Vendas","tipo":"Monitor","marca":"Lenovo","pat":"001724","qtd":1,"posto":null,"obs":""},{"id":"i216","setor":"Vendas","tipo":"Monitor","marca":"LG","pat":"000343","qtd":1,"posto":null,"obs":""},{"id":"i217","setor":"Vendas","tipo":"Monitor","marca":"Lenovo","pat":"001707","qtd":1,"posto":null,"obs":""},{"id":"i218","setor":"Vendas","tipo":"Monitor","marca":"AOC","pat":"000333","qtd":1,"posto":null,"obs":""},{"id":"i219","setor":"Vendas","tipo":"Monitor","marca":"Lenovo","pat":"001744","qtd":1,"posto":null,"obs":""},{"id":"i220","setor":"Vendas","tipo":"Monitor","marca":"AOC","pat":"000334","qtd":1,"posto":null,"obs":""},{"id":"i221","setor":"Vendas","tipo":"Monitor","marca":"HP","pat":"000550","qtd":1,"posto":null,"obs":""},{"id":"i222","setor":"Vendas","tipo":"Monitor","marca":"AOC","pat":"000336","qtd":1,"posto":null,"obs":""},{"id":"i223","setor":"Vendas","tipo":"Monitor","marca":"AOC","pat":"000337","qtd":1,"posto":null,"obs":""},{"id":"i224","setor":"Vendas","tipo":"Monitor","marca":"Philips","pat":"000349","qtd":1,"posto":null,"obs":""},{"id":"i225","setor":"Vendas","tipo":"Monitor","marca":"Lenovo","pat":"000350","qtd":1,"posto":null,"obs":""},{"id":"i226","setor":"Vendas","tipo":"Gabinete","marca":"Sate","pat":"000272","qtd":1,"posto":null,"obs":""},{"id":"i227","setor":"Vendas","tipo":"Gabinete","marca":"3G","pat":"000309","qtd":1,"posto":null,"obs":""},{"id":"i228","setor":"Vendas","tipo":"Gabinete","marca":"Sate","pat":"000338","qtd":1,"posto":null,"obs":""},{"id":"i229","setor":"Vendas","tipo":"Gabinete","marca":"Dell","pat":"000341","qtd":1,"posto":null,"obs":""},{"id":"i230","setor":"Vendas","tipo":"Impressora","marca":"GZV","pat":"004108","qtd":1,"posto":null,"obs":""},{"id":"i231","setor":"Vendas","tipo":"Monitor","marca":"AOC","pat":"","qtd":2,"posto":null,"obs":""},{"id":"i232","setor":"Vendas","tipo":"Monitor","marca":"General","pat":"","qtd":1,"posto":null,"obs":""},{"id":"i233","setor":"Vendas","tipo":"Monitor","marca":"LG","pat":"","qtd":1,"posto":null,"obs":""},{"id":"i234","setor":"Vendas","tipo":"Monitor","marca":"Acer","pat":"","qtd":1,"posto":null,"obs":""}]}</script>
+<script id="app-js">
+(function () {
+  'use strict';
+  var HEAD = "<title>Organizador de equipamentos<\/title>\n<meta name=\"claude:search\" content=\"Inventário de monitores, gabinetes e impressoras de cada setor, com número de patrimônio, marca, número do computador e itens sem etiqueta. Dá para buscar, filtrar por setor e tipo, achar patrimônios duplicados, editar o inventário e exportar em CSV. Painel claro e escuro de controle de patrimônio de TI.\">\n<meta name=\"claude:viewport-fit-sides\" content=\"cover\">\n<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n<link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap\">";
+  var SHELL = "<main id=\"app\"><\/main>\n<div class=\"toast\" id=\"toast\" role=\"status\" aria-live=\"polite\" hidden><\/div>\n<div class=\"savebar\" id=\"savebar\" hidden><\/div>";
+  var SK_HEAD = '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>\n';
+
+  var TIPOS = ['Monitor', 'Gabinete', 'Impressora', 'Computador'];
+  var PLURAL = { Monitor: 'Monitores', Gabinete: 'Gabinetes', Impressora: 'Impressoras', Computador: 'Computadores' };
+  var PAGE = 100;
+
+  var UI = '' +
+    '<header>' +
+    '<h1>Organizador de equipamentos</h1>' +
+    '<p>Monitores, gabinetes e impressoras de cada setor, com o número de patrimônio.</p>' +
+    '<p class="upd" id="atualizado"></p>' +
+    '</header>' +
+    '<section class="resumo" aria-label="Resumo do inventário">' +
+    '<div class="stats" id="stats"></div>' +
+    '<div class="tabela-wrap"><table class="ov" id="ov"></table></div>' +
+    '</section>' +
+    '<div class="toolbar" role="search">' +
+    '<input type="search" id="busca" class="field-search" placeholder="Buscar por patrimônio, marca ou observação" aria-label="Buscar equipamentos" autocomplete="off">' +
+    '<select id="sel-setor" aria-label="Filtrar por setor"></select>' +
+    '<select id="sel-tipo" aria-label="Filtrar por tipo"></select>' +
+    '<div class="spacer"></div>' +
+    '<button type="button" class="btn" id="btn-export" hidden>Exportar CSV</button>' +
+    '<button type="button" class="btn" id="btn-backup" hidden>Baixar cópia</button>' +
+    '<button type="button" class="btn" id="btn-edit" hidden>Editar inventário</button>' +
+    '<button type="button" class="btn btn-primary" id="btn-novo" hidden>Novo item</button>' +
+    '<button type="button" class="btn btn-danger" id="btn-reset" hidden>Restaurar dados do arquivo</button>' +
+    '</div>' +
+    '<div class="chips" id="chips" role="group" aria-label="Filtrar por situação"></div>' +
+    '<p class="aviso" id="aviso" role="status" hidden></p>' +
+    '<section class="painel" id="painel" aria-labelledby="painel-titulo" hidden>' +
+    '<h2 id="painel-titulo">Novo item</h2>' +
+    '<form id="form" autocomplete="off" novalidate>' +
+    '<div class="grid-form">' +
+    '<label for="f-setor">Setor<input type="text" id="f-setor" list="lista-setores" placeholder="Ex.: Suporte"></label>' +
+    '<label for="f-tipo">Tipo<select id="f-tipo"><option>Monitor</option><option>Gabinete</option><option>Impressora</option><option>Computador</option></select></label>' +
+    '<label for="f-marca">Marca<input type="text" id="f-marca" placeholder="Ex.: LG"></label>' +
+    '<label for="f-pat">Patrimônio<input type="text" id="f-pat" placeholder="Ex.: 000026"><small id="f-pat-dica"></small></label>' +
+    '<label for="f-qtd">Quantidade sem etiqueta<input type="number" id="f-qtd" min="1" step="1" value="1"></label>' +
+    '<label for="f-posto">Computador nº<input type="number" id="f-posto" min="1" step="1" placeholder="Opcional"></label>' +
+    '<label for="f-obs" class="wide">Observação<input type="text" id="f-obs"></label>' +
+    '</div>' +
+    '<datalist id="lista-setores"></datalist>' +
+    '<p class="erro" id="f-erro" role="alert" hidden></p>' +
+    '<div class="form-actions">' +
+    '<button type="submit" class="btn btn-primary" id="f-salvar">Aplicar</button>' +
+    '<button type="button" class="btn" id="f-cancelar">Cancelar</button>' +
+    '</div>' +
+    '</form>' +
+    '</section>' +
+    '<section class="lista" id="lista-sec" aria-label="Lista de equipamentos">' +
+    '<div class="cols" id="cols" aria-hidden="true"></div>' +
+    '<div id="linhas"></div>' +
+    '<div class="rodape" id="rodape"></div>' +
+    '</section>';
+
+  var $ = function (id) { return document.getElementById(id); };
+  function h(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function txt(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function key(p) { return txt(p).toLowerCase(); }
+  function qty(it) { return it.pat ? 1 : Math.max(1, parseInt(it.qtd, 10) || 1); }
+  function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }
+
+  var data = JSON.parse($('app-data').textContent);
+  var saved = data.itens || [];
+  var S = {
+    itens: clone(saved), q: '', setor: '', tipo: '', flag: 'todos', limit: PAGE,
+    edit: false, canEdit: false, art: null, dl: null, editId: null, delId: null,
+    saving: false, confDiscard: false
+  };
+  var toastTimer = null, discardTimer = null;
+
+  /* Cópia aberta fora do Claude: guarda as edições no próprio navegador. */
+  var KEY = 'inventario-equipamentos:v1';
+  var ORIG = { itens: clone(data.itens || []), atualizado: data.atualizado };
+  var STORE_BASE = data.atualizado, lastStored = '';
+  S.standalone = !(window.claude && window.claude.use);
+  if (S.standalone) {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) {
+        var st = JSON.parse(raw);
+        if (st && st.base === STORE_BASE && Array.isArray(st.itens)) {
+          S.itens = st.itens;
+          saved = clone(st.itens);
+          data.atualizado = st.atualizado || data.atualizado;
+        }
+      }
+    } catch (e) { /* sem acesso ao armazenamento local */ }
+    lastStored = JSON.stringify(S.itens);
+  }
+
+  /* ---------- derivados ---------- */
+  function patIndex() {
+    var m = {};
+    S.itens.forEach(function (it) {
+      if (it.pat) { var k = key(it.pat); (m[k] = m[k] || []).push(it); }
+    });
+    return m;
+  }
+  function isDup(it, idx) { return !!it.pat && idx[key(it.pat)].length > 1; }
+  function setoresLista() { return uniq(S.itens.map(function (i) { return i.setor; })); }
+  function tiposPresentes() { return TIPOS.filter(function (t) { return S.itens.some(function (i) { return i.tipo === t; }); }); }
+
+  function toast(msg, isErr) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.className = 'toast' + (isErr ? ' err' : '');
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 4200);
+  }
+
+  /* ---------- resumo ---------- */
+  function renderResumo() {
+    var idx = patIndex();
+    var total = 0, sem = 0;
+    S.itens.forEach(function (it) { total += qty(it); if (!it.pat) sem += qty(it); });
+    var dupN = Object.keys(idx).filter(function (k) { return idx[k].length > 1; }).length;
+
+    var st = $('stats');
+    st.replaceChildren();
+    [['Equipamentos', total, ''], ['Sem etiqueta', sem, sem ? 'warn' : ''], ['Patrimônios duplicados', dupN, dupN ? 'warn' : '']].forEach(function (d) {
+      var s = h('div', 'stat ' + d[2]);
+      s.appendChild(h('b', null, String(d[1])));
+      s.appendChild(h('span', null, d[0]));
+      st.appendChild(s);
+    });
+
+    var tipos = tiposPresentes();
+    var setores = setoresLista();
+    var tb = $('ov');
+    tb.replaceChildren();
+    var thead = h('thead'), tr = h('tr');
+    tr.appendChild(h('th', null, 'Setor'));
+    tipos.forEach(function (t) { tr.appendChild(h('th', null, PLURAL[t])); });
+    tr.appendChild(h('th', null, 'Total'));
+    tr.appendChild(h('th', null, 'Sem etiqueta'));
+    thead.appendChild(tr);
+    tb.appendChild(thead);
+
+    var tbody = h('tbody');
+    var colTot = {}, colSem = 0, colAll = 0;
+    setores.forEach(function (nome) {
+      var rowTr = h('tr', S.setor === nome ? 'sel' : '');
+      var td0 = h('td');
+      var b = h('button', 'setor-btn', nome);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', S.setor === nome ? 'true' : 'false');
+      b.setAttribute('aria-label', 'Filtrar pelo setor ' + nome);
+      b.addEventListener('click', function () {
+        S.setor = S.setor === nome ? '' : nome;
+        S.limit = PAGE;
+        $('sel-setor').value = S.setor;
+        renderResumo(); renderLista();
+      });
+      td0.appendChild(b);
+      if (S.edit) {
+        var rn = h('button', 'btn btn-sm', 'Renomear');
+        rn.type = 'button';
+        rn.style.marginLeft = '10px';
+        rn.setAttribute('aria-label', 'Renomear o setor ' + nome);
+        rn.addEventListener('click', function () { renameSetor(nome, td0); });
+        td0.appendChild(rn);
+      }
+      rowTr.appendChild(td0);
+      var rowTot = 0, rowSem = 0;
+      tipos.forEach(function (t) {
+        var n = 0;
+        S.itens.forEach(function (it) { if (it.setor === nome && it.tipo === t) n += qty(it); });
+        rowTot += n; colTot[t] = (colTot[t] || 0) + n;
+        rowTr.appendChild(h('td', n ? '' : 'zero', n ? String(n) : '–'));
+      });
+      S.itens.forEach(function (it) { if (it.setor === nome && !it.pat) rowSem += qty(it); });
+      rowTr.appendChild(h('td', '', String(rowTot)));
+      rowTr.appendChild(h('td', rowSem ? 'warn' : 'zero', rowSem ? String(rowSem) : '–'));
+      colAll += rowTot; colSem += rowSem;
+      tbody.appendChild(rowTr);
+    });
+    tb.appendChild(tbody);
+
+    var tfoot = h('tfoot'), ft = h('tr');
+    ft.appendChild(h('td', null, 'Total'));
+    tipos.forEach(function (t) { ft.appendChild(h('td', null, String(colTot[t] || 0))); });
+    ft.appendChild(h('td', null, String(colAll)));
+    ft.appendChild(h('td', null, String(colSem)));
+    tfoot.appendChild(ft);
+    tb.appendChild(tfoot);
+
+    var d = new Date(data.atualizado || '');
+    $('atualizado').textContent = isNaN(d.getTime()) ? '' : 'Atualizado em ' + d.toLocaleDateString('pt-BR');
+  }
+
+  function renameSetor(nome, td0) {
+    td0.replaceChildren();
+    var inp = h('input');
+    inp.type = 'text';
+    inp.value = nome;
+    inp.style.minWidth = '150px';
+    inp.setAttribute('aria-label', 'Novo nome do setor ' + nome);
+    var ok = h('button', 'btn btn-sm btn-primary', 'Aplicar');
+    ok.type = 'button';
+    ok.style.marginLeft = '8px';
+    var no = h('button', 'btn btn-sm', 'Cancelar');
+    no.type = 'button';
+    no.style.marginLeft = '6px';
+    function aplicar() {
+      var novo = txt(inp.value);
+      if (!novo || novo === nome) { renderResumo(); return; }
+      S.itens.forEach(function (x) { if (x.setor === nome) x.setor = novo; });
+      if (S.setor === nome) S.setor = novo;
+      refreshAll();
+      toast(S.standalone && !S.noStore ? 'Setor renomeado e salvo neste navegador.' : 'Setor renomeado. Salve as alterações para publicar.');
+    }
+    ok.addEventListener('click', aplicar);
+    no.addEventListener('click', function () { renderResumo(); });
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); aplicar(); }
+      if (e.key === 'Escape') renderResumo();
+    });
+    td0.appendChild(inp); td0.appendChild(ok); td0.appendChild(no);
+    inp.focus();
+    inp.select();
+  }
+
+  /* ---------- filtros ---------- */
+  function renderFiltros() {
+    var ss = $('sel-setor');
+    ss.replaceChildren();
+    var o0 = h('option', null, 'Todos os setores'); o0.value = '';
+    ss.appendChild(o0);
+    var setores = setoresLista();
+    setores.forEach(function (n) { var o = h('option', null, n); o.value = n; ss.appendChild(o); });
+    if (S.setor && setores.indexOf(S.setor) < 0) S.setor = '';
+    ss.value = S.setor;
+
+    var st = $('sel-tipo');
+    st.replaceChildren();
+    var t0 = h('option', null, 'Todos os tipos'); t0.value = '';
+    st.appendChild(t0);
+    var tipos = tiposPresentes();
+    tipos.forEach(function (t) { var o = h('option', null, PLURAL[t]); o.value = t; st.appendChild(o); });
+    if (S.tipo && tipos.indexOf(S.tipo) < 0) S.tipo = '';
+    st.value = S.tipo;
+
+    var dl = $('lista-setores');
+    dl.replaceChildren();
+    setores.forEach(function (n) { var o = document.createElement('option'); o.value = n; dl.appendChild(o); });
+    renderChips();
+  }
+
+  function renderChips() {
+    var idx = patIndex();
+    var total = 0, sem = 0, dup = 0;
+    S.itens.forEach(function (it) {
+      total += qty(it);
+      if (!it.pat) sem += qty(it);
+      if (isDup(it, idx)) dup += 1;
+    });
+    var defs = [['todos', 'Todos', total], ['sem', 'Sem etiqueta', sem], ['dup', 'Patrimônio duplicado', dup]];
+    var box = $('chips');
+    box.replaceChildren();
+    defs.forEach(function (d) {
+      var b = h('button', 'chip');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', S.flag === d[0] ? 'true' : 'false');
+      b.appendChild(h('span', null, d[1]));
+      b.appendChild(h('em', null, String(d[2])));
+      b.addEventListener('click', function () { S.flag = d[0]; S.limit = PAGE; renderChips(); renderLista(); });
+      box.appendChild(b);
+    });
+  }
+
+  function matches(it, idx) {
+    if (S.setor && it.setor !== S.setor) return false;
+    if (S.tipo && it.tipo !== S.tipo) return false;
+    if (S.flag === 'sem' && it.pat) return false;
+    if (S.flag === 'dup' && !isDup(it, idx)) return false;
+    if (S.q) {
+      var hay = (it.setor + ' ' + it.tipo + ' ' + PLURAL[it.tipo] + ' ' + it.marca + ' ' + it.pat + ' ' + it.obs + ' ' + (it.posto || '')).toLowerCase();
+      if (hay.indexOf(S.q) < 0) return false;
+    }
+    return true;
+  }
+
+  /* ---------- lista ---------- */
+  function cell(cls, label) {
+    var c = h('div', 'cell ' + cls);
+    if (label) c.setAttribute('data-label', label);
+    return c;
+  }
+
+  function buildRow(it, idx) {
+    var r = h('article', 'row');
+    var c1 = cell('c-setor', 'Setor'); c1.textContent = it.setor || '—'; r.appendChild(c1);
+    var c2 = cell('c-tipo', 'Tipo'); c2.textContent = it.tipo; r.appendChild(c2);
+    var c3 = cell('c-marca', 'Marca');
+    if (it.marca) c3.textContent = it.marca; else c3.appendChild(h('span', 'muted', '—'));
+    r.appendChild(c3);
+
+    var c4 = cell('c-pat', 'Patrimônio');
+    var dup = isDup(it, idx);
+    if (it.pat) {
+      var tag = h('span', 'tag');
+      tag.appendChild(h('b', null, 'PAT'));
+      tag.appendChild(h('span', null, it.pat));
+      c4.appendChild(tag);
+      if (dup) c4.appendChild(h('span', 'pill warn', 'Duplicado'));
+    } else {
+      c4.appendChild(h('span', 'pill warn', 'Sem etiqueta'));
+      c4.appendChild(h('span', 'qtd', '× ' + qty(it)));
+    }
+    r.appendChild(c4);
+
+    var c5 = cell('c-posto', 'Computador');
+    if (it.posto) c5.textContent = 'Nº ' + it.posto; else c5.appendChild(h('span', 'muted', '—'));
+    r.appendChild(c5);
+
+    var c6 = cell('c-obs', 'Observação');
+    var hasObs = false;
+    if (it.obs) { c6.appendChild(document.createTextNode(it.obs)); hasObs = true; }
+    if (dup) {
+      var outros = uniq(idx[key(it.pat)].filter(function (x) { return x !== it; }).map(function (x) { return x.setor + ' · ' + x.tipo; }));
+      c6.appendChild(h('span', 'dup-info', 'Também em: ' + outros.join(', ')));
+      hasObs = true;
+    }
+    if (!hasObs) c6.appendChild(h('span', 'muted', '—'));
+    r.appendChild(c6);
+
+    if (S.edit) {
+      var acts = h('div', 'acts');
+      var nomeAria = it.tipo + (it.pat ? ' ' + it.pat : ' sem etiqueta') + ' do setor ' + it.setor;
+      if (S.delId === it.id) {
+        var yes = h('button', 'btn btn-sm btn-danger-solid', 'Confirmar exclusão');
+        yes.type = 'button';
+        yes.addEventListener('click', function () {
+          S.itens = S.itens.filter(function (x) { return x.id !== it.id; });
+          S.delId = null;
+          refreshAll();
+        });
+        var no = h('button', 'btn btn-sm', 'Cancelar');
+        no.type = 'button';
+        no.addEventListener('click', function () { S.delId = null; renderLista(); });
+        acts.appendChild(yes); acts.appendChild(no);
+      } else {
+        var ed = h('button', 'btn btn-sm', 'Editar');
+        ed.type = 'button';
+        ed.setAttribute('aria-label', 'Editar ' + nomeAria);
+        ed.addEventListener('click', function () { openForm(it); });
+        var del = h('button', 'btn btn-sm btn-danger', 'Excluir');
+        del.type = 'button';
+        del.setAttribute('aria-label', 'Excluir ' + nomeAria);
+        del.addEventListener('click', function () { S.delId = it.id; renderLista(); });
+        acts.appendChild(ed); acts.appendChild(del);
+      }
+      r.appendChild(acts);
+    }
+    return r;
+  }
+
+  function emptyBox(title, body, btnLabel, onClick) {
+    var d = h('div', 'vazio');
+    d.appendChild(h('strong', null, title));
+    if (body) d.appendChild(h('span', null, body));
+    if (btnLabel) {
+      var b = h('button', 'btn btn-primary', btnLabel);
+      b.type = 'button';
+      b.addEventListener('click', onClick);
+      d.appendChild(b);
+    }
+    return d;
+  }
+
+  function renderLista() {
+    var sec = $('lista-sec');
+    sec.classList.toggle('edit-on', S.edit);
+    var cols = $('cols');
+    cols.replaceChildren();
+    ['Setor', 'Tipo', 'Marca', 'Patrimônio', 'Computador', 'Observação'].concat(S.edit ? ['Ações'] : []).forEach(function (c) {
+      cols.appendChild(h('span', null, c));
+    });
+
+    var box = $('linhas');
+    var foot = $('rodape');
+    box.replaceChildren();
+    foot.replaceChildren();
+    if (!S.itens.length) {
+      box.appendChild(emptyBox('Nenhum equipamento cadastrado', S.canEdit ? 'Use “Editar inventário” para adicionar o primeiro item.' : 'O inventário está vazio.'));
+      return;
+    }
+    var idx = patIndex();
+    var vis = S.itens.filter(function (it) { return matches(it, idx); });
+    if (!vis.length) {
+      box.appendChild(emptyBox('Nenhum equipamento encontrado', 'Ajuste a busca ou os filtros.', 'Limpar filtros', clearFilters));
+      return;
+    }
+    vis.slice(0, S.limit).forEach(function (it) { box.appendChild(buildRow(it, idx)); });
+    var shown = Math.min(S.limit, vis.length);
+    foot.appendChild(h('span', null, 'Mostrando ' + shown + ' de ' + vis.length + ' registros'));
+    if (vis.length > shown) {
+      var more = h('button', 'btn btn-sm', 'Mostrar mais ' + Math.min(PAGE, vis.length - shown));
+      more.type = 'button';
+      more.addEventListener('click', function () { S.limit += PAGE; renderLista(); });
+      foot.appendChild(more);
+    }
+  }
+
+  function clearFilters() {
+    S.q = ''; S.setor = ''; S.tipo = ''; S.flag = 'todos'; S.limit = PAGE;
+    $('busca').value = '';
+    refreshAll();
+  }
+
+  function renderTools() {
+    $('btn-export').hidden = !(S.dl && S.itens.length);
+    $('btn-backup').hidden = !(S.standalone && S.itens.length);
+    $('btn-reset').hidden = !(S.standalone && S.edit);
+    $('btn-edit').hidden = !S.canEdit;
+    $('btn-edit').textContent = S.edit ? 'Sair da edição' : 'Editar inventário';
+    $('btn-novo').hidden = !(S.canEdit && S.edit);
+  }
+
+  function persistLocal() {
+    if (!S.standalone || S.noStore) return;
+    var js = JSON.stringify(S.itens);
+    if (js === lastStored) return;
+    var now = new Date().toISOString();
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ base: STORE_BASE, atualizado: now, itens: S.itens }));
+      lastStored = js;
+      saved = clone(S.itens);
+      data.atualizado = now;
+    } catch (e) {
+      S.noStore = true;
+      var av = $('aviso');
+      av.textContent = 'Este navegador não permite guardar os dados. Use “Baixar HTML atualizado” para não perder as alterações.';
+      av.hidden = false;
+    }
+  }
+
+  function refreshAll() {
+    persistLocal();
+    renderResumo();
+    renderFiltros();
+    renderLista();
+    renderTools();
+    renderBar();
+  }
+
+  /* ---------- formulário ---------- */
+  function onPatInput() {
+    var p = txt($('f-pat').value);
+    $('f-qtd').disabled = !!p;
+    var dica = $('f-pat-dica');
+    if (!p) { dica.textContent = 'Sem patrimônio: o registro conta como itens sem etiqueta.'; return; }
+    var outros = (patIndex()[key(p)] || []).filter(function (x) { return x.id !== S.editId; });
+    dica.textContent = outros.length
+      ? 'Este patrimônio já aparece em: ' + uniq(outros.map(function (x) { return x.setor + ' · ' + x.tipo; })).join(', ') + '.'
+      : 'Patrimônio ainda não cadastrado.';
+  }
+
+  function openForm(it) {
+    S.editId = it ? it.id : null;
+    $('painel-titulo').textContent = it ? 'Editar item' : 'Novo item';
+    $('f-setor').value = it ? it.setor : (S.setor || '');
+    $('f-tipo').value = it ? it.tipo : (S.tipo || 'Monitor');
+    $('f-marca').value = it ? it.marca : '';
+    $('f-pat').value = it ? it.pat : '';
+    $('f-qtd').value = it && !it.pat ? qty(it) : 1;
+    $('f-posto').value = it && it.posto ? it.posto : '';
+    $('f-obs').value = it ? it.obs : '';
+    $('f-erro').hidden = true;
+    onPatInput();
+    $('painel').hidden = false;
+    $('painel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    $('f-setor').focus();
+  }
+  function closeForm() { $('painel').hidden = true; S.editId = null; }
+  function formError(msg, focusId) {
+    var e = $('f-erro');
+    e.textContent = msg;
+    e.hidden = false;
+    if (focusId) $(focusId).focus();
+  }
+
+  function onSubmit(ev) {
+    ev.preventDefault();
+    var setor = txt($('f-setor').value);
+    var tipo = $('f-tipo').value;
+    var marca = txt($('f-marca').value);
+    var pat = txt($('f-pat').value);
+    var obs = txt($('f-obs').value);
+    var posto = parseInt($('f-posto').value, 10);
+    var qtd = parseInt($('f-qtd').value, 10);
+    if (!setor) { formError('Informe o setor.', 'f-setor'); return; }
+    if (TIPOS.indexOf(tipo) < 0) { formError('Escolha o tipo do equipamento.', 'f-tipo'); return; }
+    if (!pat && !(qtd >= 1)) { formError('Informe a quantidade de itens sem etiqueta.', 'f-qtd'); return; }
+    var novo = {
+      id: S.editId || ('n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)),
+      setor: setor, tipo: tipo, marca: marca, pat: pat,
+      qtd: pat ? 1 : qtd, posto: posto >= 1 ? posto : null, obs: obs
+    };
+    if (S.editId) {
+      S.itens = S.itens.map(function (x) { return x.id === S.editId ? novo : x; });
+    } else {
+      var last = -1;
+      S.itens.forEach(function (x, i) { if (x.setor === setor) last = i; });
+      if (last < 0) S.itens.push(novo); else S.itens.splice(last + 1, 0, novo);
+    }
+    closeForm();
+    refreshAll();
+    toast(S.standalone && !S.noStore ? 'Item salvo neste navegador.' : 'Item aplicado. Salve as alterações para publicar.');
+  }
+
+  /* ---------- alterações e salvamento ---------- */
+  function diff() {
+    var base = {}, seen = {}, a = 0, r = 0, c = 0;
+    saved.forEach(function (x) { base[x.id] = JSON.stringify(x); });
+    S.itens.forEach(function (x) {
+      seen[x.id] = 1;
+      if (!(x.id in base)) a++; else if (base[x.id] !== JSON.stringify(x)) c++;
+    });
+    saved.forEach(function (x) { if (!seen[x.id]) r++; });
+    return { a: a, r: r, c: c, n: a + r + c };
+  }
+
+  function renderBar() {
+    var d = diff();
+    var bar = $('savebar');
+    document.body.classList.toggle('has-bar', d.n > 0);
+    bar.replaceChildren();
+    if (!d.n) { bar.hidden = true; return; }
+    bar.hidden = false;
+    var parts = [];
+    if (d.a) parts.push(d.a + (d.a > 1 ? ' adicionados' : ' adicionado'));
+    if (d.c) parts.push(d.c + (d.c > 1 ? ' alterados' : ' alterado'));
+    if (d.r) parts.push(d.r + (d.r > 1 ? ' removidos' : ' removido'));
+    bar.appendChild(h('p', null, 'Alterações não salvas: ' + parts.join(', ') + '.'));
+    var sv = h('button', 'btn btn-primary', S.saving ? 'Salvando…' : (S.standalone ? 'Baixar HTML atualizado' : 'Salvar alterações'));
+    sv.type = 'button';
+    sv.disabled = S.saving;
+    sv.addEventListener('click', save);
+    var ds = h('button', 'btn' + (S.confDiscard ? ' btn-danger-solid' : ''), S.confDiscard ? 'Confirmar descarte' : 'Descartar');
+    ds.type = 'button';
+    ds.disabled = S.saving;
+    ds.addEventListener('click', function () {
+      if (!S.confDiscard) {
+        S.confDiscard = true;
+        clearTimeout(discardTimer);
+        discardTimer = setTimeout(function () { S.confDiscard = false; renderBar(); }, 4000);
+        renderBar();
+        return;
+      }
+      S.confDiscard = false;
+      S.itens = clone(saved);
+      closeForm();
+      refreshAll();
+    });
+    bar.appendChild(sv); bar.appendChild(ds);
+  }
+
+  function buildDoc(itens, stamp) {
+    var css = $('app-css').textContent;
+    var js = $('app-js').textContent;
+    var json = JSON.stringify({ v: 1, atualizado: stamp || new Date().toISOString(), itens: itens }).replace(/</g, '\\u003c');
+    return SK_HEAD + HEAD + '\n<style id="app-css">' + css + '</style>\n' + SHELL +
+      '\n<script type="application/json" id="app-data">' + json + '<\/script>\n<script id="app-js">' + js + '<\/script>\n</body></html>';
+  }
+
+  function localSave(o) {
+    try {
+      var isHtml = /\.html$/.test(o.filename);
+      var blob = new Blob([o.data], { type: isHtml ? 'text/html;charset=utf-8' : 'text/csv;charset=utf-8' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = o.filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+      return Promise.resolve({ status: 'saved' });
+    } catch (e) { return Promise.reject(e); }
+  }
+
+  function saveLocal(sync) {
+    var stamp = sync ? new Date().toISOString() : (data.atualizado || new Date().toISOString());
+    var doc;
+    try { doc = buildDoc(S.itens, stamp); } catch (e) { toast('Não foi possível preparar o arquivo.', true); return; }
+    S.dl.save({ filename: 'inventario-equipamentos.html', data: doc }).then(function () {
+      if (sync) {
+        saved = clone(S.itens);
+        data.atualizado = stamp;
+        refreshAll();
+        toast('Arquivo baixado. Use esse novo arquivo daqui para frente.');
+      } else {
+        STORE_BASE = stamp;
+        try { localStorage.setItem(KEY, JSON.stringify({ base: stamp, atualizado: stamp, itens: S.itens })); } catch (e) { /* sem armazenamento */ }
+        toast('Cópia baixada.');
+      }
+    }, function () { toast('Não foi possível baixar o arquivo.', true); });
+  }
+
+  function save() {
+    if (S.saving) return;
+    if (S.standalone) { saveLocal(true); return; }
+    if (!S.art) return;
+    S.saving = true;
+    renderBar();
+    var doc;
+    try { doc = buildDoc(S.itens); } catch (e) { S.saving = false; renderBar(); toast('Não foi possível preparar o arquivo para salvar.', true); return; }
+    S.art.publish(doc).then(function () {
+      toast('Alterações salvas. Atualizando a página…');
+    }, function (e) {
+      S.saving = false;
+      var c = e && e.code;
+      if (c === 'conflict') {
+        toast('Outra versão foi publicada. A página vai recarregar e estas alterações não salvas serão perdidas.', true);
+      } else if (c === 'not_writer' || c === 'not_granted' || c === 'not_declared' || c === 'consent_required' || c === 'capability_disabled' || c === 'capability_removed') {
+        S.canEdit = false; S.edit = false; S.itens = clone(saved); closeForm();
+        refreshAll();
+        toast('Esta visualização é somente leitura. Nada foi salvo.', true);
+        return;
+      } else if (c === 'too_large') {
+        toast('O inventário ficou grande demais para salvar.', true);
+      } else if (c === 'rate_limited') {
+        toast('Muitos salvamentos seguidos. Aguarde um instante e tente de novo.', true);
+      } else {
+        toast('Não foi possível salvar agora. Suas alterações continuam na tela; tente de novo.', true);
+      }
+      renderBar();
+    });
+  }
+
+  /* ---------- exportação ---------- */
+  function csvCell(v) { return '"' + String(v).replace(/"/g, '""') + '"'; }
+  function exportCsv() {
+    var lines = [['Setor', 'Tipo', 'Marca', 'Patrimônio', 'Computador nº', 'Quantidade', 'Situação', 'Observação'].map(csvCell).join(';')];
+    S.itens.forEach(function (it) {
+      var pat = it.pat ? (/^\d+$/.test(it.pat) ? '="' + it.pat + '"' : it.pat) : '';
+      lines.push([it.setor, it.tipo, it.marca, pat, it.posto || '', qty(it), it.pat ? 'Com etiqueta' : 'Sem etiqueta', it.obs].map(csvCell).join(';'));
+    });
+    S.dl.save({ filename: 'inventario-equipamentos.csv', data: '﻿' + lines.join('\r\n') }).then(function () {
+      toast('Arquivo salvo.');
+    }, function (e) {
+      if (e && e.code === 'declined') return;
+      toast('Não foi possível salvar o arquivo aqui.', true);
+    });
+  }
+
+  /* ---------- início ---------- */
+  $('app').innerHTML = UI;
+  $('busca').addEventListener('input', function (e) { S.q = e.target.value.trim().toLowerCase(); S.limit = PAGE; renderLista(); });
+  $('sel-setor').addEventListener('change', function (e) { S.setor = e.target.value; S.limit = PAGE; renderResumo(); renderLista(); });
+  $('sel-tipo').addEventListener('change', function (e) { S.tipo = e.target.value; S.limit = PAGE; renderLista(); });
+  $('btn-export').addEventListener('click', exportCsv);
+  $('btn-edit').addEventListener('click', function () {
+    S.edit = !S.edit;
+    S.delId = null;
+    if (!S.edit) closeForm();
+    renderResumo(); renderLista(); renderTools();
+  });
+  $('btn-novo').addEventListener('click', function () { openForm(null); });
+  $('btn-backup').addEventListener('click', function () { saveLocal(false); });
+  var resetArm = false, resetTimer = null;
+  $('btn-reset').addEventListener('click', function () {
+    var b = $('btn-reset');
+    if (!resetArm) {
+      resetArm = true;
+      b.textContent = 'Confirmar restauração';
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(function () { resetArm = false; b.textContent = 'Restaurar dados do arquivo'; }, 4000);
+      return;
+    }
+    resetArm = false;
+    clearTimeout(resetTimer);
+    b.textContent = 'Restaurar dados do arquivo';
+    try { localStorage.removeItem(KEY); } catch (e) { /* sem armazenamento */ }
+    S.itens = clone(ORIG.itens);
+    saved = clone(ORIG.itens);
+    data.atualizado = ORIG.atualizado;
+    STORE_BASE = ORIG.atualizado;
+    lastStored = JSON.stringify(S.itens);
+    closeForm();
+    refreshAll();
+    toast('Dados do arquivo restaurados.');
+  });
+  $('form').addEventListener('submit', onSubmit);
+  $('f-cancelar').addEventListener('click', closeForm);
+  $('f-pat').addEventListener('input', onPatInput);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('painel').hidden) closeForm(); });
+  refreshAll();
+
+  var cl = window.claude;
+  if (cl && cl.use) {
+    cl.use('downloads').then(function (dl) { if (dl) { S.dl = dl; renderTools(); } }, function () {});
+    Promise.all([cl.use('artifact'), cl.use('user')]).then(function (r) {
+      var art = r[0], user = r[1];
+      if (!art || !user) return null;
+      return Promise.all([user.canEdit(), user.isOwner()]).then(function (r) {
+        if (r[0] || r[1]) { S.art = art; S.canEdit = true; renderTools(); renderLista(); }
+      });
+    }).then(null, function () {});
+  } else {
+    S.standalone = true;
+    S.canEdit = true;
+    S.dl = { save: localSave };
+    var av = $('aviso');
+    if (!S.noStore) {
+      av.textContent = 'Cópia exportada: suas alterações são salvas automaticamente neste navegador. Use “Baixar cópia” para guardar um arquivo de segurança ou levar para outro computador.';
+      av.hidden = false;
+    }
+    renderTools();
+    renderLista();
+  }
+})();
+</script>
+</body></html>
